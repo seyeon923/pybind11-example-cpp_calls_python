@@ -5,6 +5,12 @@ project(pybind11_example_cpp_calls_python)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# control where the static and shared libraries are built so that on windows
+# we don't need to tinker with the path to run the executable
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+
 set(gcc_like_cxx "$<COMPILE_LANG_AND_ID:CXX,ARMClang,AppleClang,Clang,GNU,LCC>")
 set(msvc_cxx "$<COMPILE_LANG_AND_ID:CXX,MSVC>")
 set(msvc_c "$<COMPILE_LANG_AND_ID:C,MSVC>")
@@ -79,3 +85,11 @@ target_link_libraries(check_array_pass
     PRIVATE ${OpenCV_LIBS}
     PRIVATE pybind11::embed
 )
+
+add_executable(py_function_wrapper_ex
+    src/cpp/py_function_wrapper_ex.cc
+    ${ALGORITHM_PY_SOURCE}
+    ${ALGORITHM_PY_HEADER}
+)
+target_include_directories(py_function_wrapper_ex PRIVATE ${PY_MODULES_DIR})
+target_link_libraries(py_function_wrapper_ex PRIVATE pybind11::embed)

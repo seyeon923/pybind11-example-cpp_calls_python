@@ -56,6 +56,32 @@ if(UV_EXECUTABLE)
             LIST_DIRECTORIES false
             "${Python_ROOT_DIR}/*.dll"
         )
+
+        file(COPY 
+                ${python_dll_files} 
+                "${Python_ROOT_DIR}/DLLs" 
+                "${Python_ROOT_DIR}/DLLs" 
+                "${Python_ROOT_DIR}/Lib" 
+                "${Python_ROOT_DIR}/tcl" 
+            DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}"
+        )
+        file(COPY 
+                ${python_dll_files} 
+                "${Python_ROOT_DIR}/DLLs" 
+                "${Python_ROOT_DIR}/DLLs" 
+                "${Python_ROOT_DIR}/Lib" 
+                "${Python_ROOT_DIR}/tcl" 
+            DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/Debug"
+        )
+        file(COPY 
+                ${python_dll_files} 
+                "${Python_ROOT_DIR}/DLLs" 
+                "${Python_ROOT_DIR}/DLLs" 
+                "${Python_ROOT_DIR}/Lib" 
+                "${Python_ROOT_DIR}/tcl" 
+            DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/Release"
+        )
+
         install(PROGRAMS ${python_dll_files} DESTINATION bin)
         install(DIRECTORY "${Python_ROOT_DIR}/DLLs" DESTINATION bin)
         install(DIRECTORY "${Python_ROOT_DIR}/Lib" DESTINATION bin)
