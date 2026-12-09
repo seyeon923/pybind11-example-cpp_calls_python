@@ -38,6 +38,7 @@ include(install_python.cmake)
 find_package(OpenCV REQUIRED)
 find_package(Python ${PYTHON_VERSION} REQUIRED EXACT COMPONENTS Interpreter Development)
 add_subdirectory(extern/pybind11)
+add_subdirectory(extern/spdlog)
 
 pybind11_add_module(example src/cpp/example_module.cc)
 
@@ -86,10 +87,13 @@ target_link_libraries(check_array_pass
     PRIVATE pybind11::embed
 )
 
-add_executable(py_function_wrapper_ex
-    src/cpp/py_function_wrapper_ex.cc
+add_executable(python_runtime
+    src/cpp/python_runtime.cc
     ${ALGORITHM_PY_SOURCE}
     ${ALGORITHM_PY_HEADER}
 )
-target_include_directories(py_function_wrapper_ex PRIVATE ${PY_MODULES_DIR})
-target_link_libraries(py_function_wrapper_ex PRIVATE pybind11::embed)
+target_include_directories(python_runtime PRIVATE ${PY_MODULES_DIR})
+target_link_libraries(python_runtime 
+    PRIVATE spdlog::spdlog_header_only
+    PRIVATE pybind11::embed
+)
