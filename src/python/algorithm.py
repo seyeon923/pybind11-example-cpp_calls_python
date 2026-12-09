@@ -1,3 +1,5 @@
+import time
+
 import numpy as np
 
 
@@ -36,6 +38,15 @@ def pass_array(arr: np.ndarray):
     print(f"Array after doubling:\n{arr}")
 
     print("----------------------------------------\n")
+
+
+def calc_sum(arr: np.ndarray):
+    return np.sum(arr)
+
+
+def sleep(seconds: float):
+    time.sleep(seconds)
+    return seconds
 
 
 def add(i, j):

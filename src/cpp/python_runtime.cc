@@ -5,6 +5,9 @@
 #include <memory>
 #include <queue>
 #include <latch>
+#include <chrono>
+#include <vector>
+#include <future>
 
 #include <pybind11/subinterpreter.h>
 #include <pybind11/embed.h>
@@ -120,12 +123,55 @@ private:
     std::condition_variable finalize_request_cv_;
 };
 
+inline static double Sleep(double duration) {
+    py::gil_scoped_acquire acquire;
+    return py::globals()["sleep"](duration).cast<double>();
+}
+
 int main() {
     spdlog::set_level(spdlog::level::trace);
     spdlog::set_pattern("[%H:%M:%S.%e] [%^%l%$] [thread %t] %v");
 
     auto& runtime = PythonRuntime::Instance();
     spdlog::debug("Python runtime initialized.");
+
+    try {
+        auto start = std::chrono::high_resolution_clock::now();
+        double ret_sum = 0;
+        for (int i = 0; i < 1000; i++) {
+            ret_sum += Sleep(0.001);
+        }
+        auto end = std::chrono::high_resolution_clock::now();
+
+        auto duration =
+            std::chrono::duration_cast<std::chrono::milliseconds>(end - start)
+                .count();
+        spdlog::info("Total sleep time: {} ms, ret_sum: {}", duration, ret_sum);
+        spdlog::info("Sum of return values: {}", ret_sum);
+
+        start = std::chrono::high_resolution_clock::now();
+        std::vector<std::future<double>> futures;
+        futures.reserve(1000);
+        for (int i = 0; i < 1000; i++) {
+            futures.push_back(std::async(std::launch::async,
+                                         static_cast<double (*)(double)>(Sleep),
+                                         0.001));
+        }
+        ret_sum = 0;
+        for (auto& future : futures) {
+            ret_sum += future.get();
+        }
+        end = std::chrono::high_resolution_clock::now();
+
+        duration =
+            std::chrono::duration_cast<std::chrono::milliseconds>(end - start)
+                .count();
+        spdlog::info("Total sleep time (second run): {} ms, ret_sum: {}",
+                     duration, ret_sum);
+        spdlog::info("Sum of return values: {}", ret_sum);
+    } catch (const std::exception& e) {
+        spdlog::error("Exception occurred: {}", e.what());
+    }
 
     runtime.Finalize();
 }
