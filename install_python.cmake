@@ -6,6 +6,7 @@ if(UV_EXECUTABLE)
 
     execute_process(
         COMMAND "${UV_EXECUTABLE}" python list ${PYTHON_VERSION}
+        ENCODING UTF-8
         OUTPUT_VARIABLE UV_PYTHON_LIST
         OUTPUT_STRIP_TRAILING_WHITESPACE
         COMMAND_ERROR_IS_FATAL ANY
@@ -28,6 +29,7 @@ if(UV_EXECUTABLE)
         COMMAND "${UV_EXECUTABLE}" python install ${UV_PYTHON_TARGET} 
             -i "${Python_INSTALL_DIR}" -f
         WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+        ENCODING UTF-8
         COMMAND_ERROR_IS_FATAL ANY
     )
     message(STATUS "Python is installed on ${Python_INSTALL_DIR}")
@@ -46,6 +48,7 @@ if(UV_EXECUTABLE)
             --locked
             --python "${UV_PYTHON_EXECUTABLE}"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        ENCODING UTF-8
         COMMAND_ERROR_IS_FATAL ANY
     )
 
