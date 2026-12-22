@@ -16,8 +16,6 @@
 
 #include "spdlog/spdlog.h"
 
-#include "algorithm_py.h"
-
 namespace py = pybind11;
 
 class PythonRuntime {

@@ -89,8 +89,6 @@ target_link_libraries(check_array_pass
 
 add_executable(python_runtime
     src/cpp/python_runtime.cc
-    ${ALGORITHM_PY_SOURCE}
-    ${ALGORITHM_PY_HEADER}
 )
 target_include_directories(python_runtime PRIVATE ${PY_MODULES_DIR})
 target_link_libraries(python_runtime 
