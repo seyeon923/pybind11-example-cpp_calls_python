@@ -3,8 +3,9 @@
 #include <string_view>
 #include <mutex>
 #include <memory>
+#include <future>
+#include <barrier>
 #include <queue>
-#include <latch>
 #include <chrono>
 #include <vector>
 #include <future>
@@ -26,6 +27,57 @@ public:
         return instance;
     }
 
+    void Initialize() {
+        spdlog::trace(
+            "Waiting to lock thread_mutex_ in PythonRuntime::Initialize");
+        std::lock_guard<std::mutex> lock(thread_mutex_);
+        spdlog::trace("Locked thread_mutex_ in PythonRuntime::Initialize");
+
+        if (thread_.joinable()) {  // Already initialized
+            spdlog::trace("Python runtime already initialized.");
+            return;
+        }
+
+        std::promise<void> initialize_promise;
+        auto initialize_future = initialize_promise.get_future();
+
+        thread_ = std::thread([this, &initialize_promise]() {
+            // py::scoped_interpreter
+            //     guard{};  // Start the interpreter and acquire GIL
+            py::initialize_interpreter();
+            spdlog::debug("Python interpreter initialized.");
+
+            try {
+                py::exec(R"(
+                    import time
+
+                    def sleep(seconds: float):
+                        time.sleep(seconds)
+                        return seconds
+                )");
+                spdlog::trace("Python code executed.");
+            } catch (const std::exception& e) {
+                spdlog::error(
+                    "Exception occurred while executing Python code: {}",
+                    e.what());
+            }
+            initialize_promise.set_value();
+
+            gil_release_ = std::make_unique<py::gil_scoped_release>();
+            spdlog::trace("GIL released.");
+
+            finalize_barrier_.arrive_and_wait();
+
+            gil_release_.reset();
+            spdlog::trace("GIL acquired for finalization.");
+
+            py::finalize_interpreter();
+            spdlog::debug("Python interpreter finalized.");
+        });
+
+        initialize_future.wait();
+    }
+
     void Finalize() {
         spdlog::trace(
             "Waiting to lock thread_mutex_ in PythonRuntime::Finalize");
@@ -37,17 +89,8 @@ public:
             return;
         }
 
-        {
-            spdlog::trace(
-                "Locking finalize_request_mutex_ in PythonRuntime::Finalize");
-            std::lock_guard<std::mutex> finalize_lg(finalize_request_mutex_);
-            spdlog::trace(
-                "Locked finalize_request_mutex_ in PythonRuntime::Finalize");
-            finalize_requested_ = true;
-            finalize_request_cv_.notify_one();
-        }
-        spdlog::trace(
-            "Released finalize_request_mutex_ in PythonRuntime::Finalize");
+        spdlog::trace("Arrive finalize barrier in PythonRuntime::Finalize");
+        finalize_barrier_.arrive_and_wait();
 
         spdlog::trace(
             "Waiting for Python thread to join in PythonRuntime::Finalize");
@@ -65,62 +108,11 @@ private:
     PythonRuntime() { Initialize(); }
     ~PythonRuntime() { Finalize(); }
 
-    void Initialize() {
-        spdlog::trace(
-            "Waiting to lock thread_mutex_ in PythonRuntime::Initialize");
-        std::lock_guard<std::mutex> lock(thread_mutex_);
-        spdlog::trace("Locked thread_mutex_ in PythonRuntime::Initialize");
-
-        if (thread_.joinable()) {  // Already initialized
-            spdlog::trace("Python runtime already initialized.");
-            return;
-        }
-
-        thread_ = std::thread([this]() {
-            // py::scoped_interpreter
-            //     guard{};  // Start the interpreter and acquire GIL
-            py::initialize_interpreter();
-            spdlog::debug("Python interpreter initialized.");
-
-            try {
-                py::exec(std::string_view(
-                    reinterpret_cast<const char*>(ALGORITHM_PY),
-                    ALGORITHM_PY_SIZE));
-                spdlog::trace("Python code(algorithm.py) executed.");
-            } catch (const std::exception& e) {
-                spdlog::error(
-                    "Exception occurred while executing Python code: {}",
-                    e.what());
-            }
-            initialize_latch_.count_down();
-
-            gil_release_ = std::make_unique<py::gil_scoped_release>();
-            spdlog::trace("GIL released.");
-
-            std::unique_lock<std::mutex> lock(finalize_request_mutex_);
-            finalize_request_cv_.wait(lock,
-                                      [this]() { return finalize_requested_; });
-
-            gil_release_.reset();
-            spdlog::trace("GIL acquired for finalization.");
-
-            py::finalize_interpreter();
-            spdlog::debug("Python interpreter finalized.");
-
-            finalize_requested_ = false;
-        });
-
-        initialize_latch_.wait();
-    }
-
-    std::latch initialize_latch_{1};
     std::thread thread_;
     std::mutex thread_mutex_;
     std::unique_ptr<py::gil_scoped_release> gil_release_;
 
-    bool finalize_requested_ = false;
-    std::mutex finalize_request_mutex_;
-    std::condition_variable finalize_request_cv_;
+    std::barrier<> finalize_barrier_{2};
 };
 
 inline static double Sleep(double duration) {
@@ -134,6 +126,9 @@ int main() {
 
     auto& runtime = PythonRuntime::Instance();
     spdlog::debug("Python runtime initialized.");
+
+    runtime.Initialize();
+    runtime.Initialize();
 
     try {
         auto start = std::chrono::high_resolution_clock::now();
@@ -173,5 +168,9 @@ int main() {
         spdlog::error("Exception occurred: {}", e.what());
     }
 
+    runtime.Finalize();
+    runtime.Finalize();
+
+    runtime.Initialize();
     runtime.Finalize();
 }
